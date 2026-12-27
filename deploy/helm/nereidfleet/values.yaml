@@ -7,14 +7,14 @@
 replicaCount: 1
 
 image:
-  repository: ghcr.io/nereidai/nereidfleet
+  repository: ghcr.io/nereidai/nereidfleet-backend
   tag: ""
   pullPolicy: IfNotPresent
 
 frontend:
   replicaCount: 1
   image:
-    repository: ghcr.io/nereidai/nereidfleet-web
+    repository: ghcr.io/nereidai/nereidfleet-frontend
     tag: ""
     pullPolicy: IfNotPresent
   service:

@@ -5,7 +5,7 @@
 # tag is the single version source (no VERSION file). The reusable
 # organization workflows own SemVer validation, bare VERSION derivation,
 # multi-arch build, three-tag publication (no latest) and GHCR login. Two
-# images are published per tag: nereidfleet (API) and nereidfleet-web
+# images are published per tag: nereidfleet-backend (API) and nereidfleet-frontend
 # (static console). Cache scopes MUST match ci.yml byte-for-byte.
 name: Release
 
@@ -39,9 +39,9 @@ jobs:
     needs: prep
     uses: NereidAI/.github/.github/workflows/release-image.yml@v1
     with:
-      image-name: nereidfleet
+      image-name: nereidfleet-backend
       file: deploy/images/backend/Dockerfile
-      cache-scope: nereidfleet
+      cache-scope: nereidfleet-backend
       build-args: |
         GIT_SHA=${{ github.sha }}
         BUILD_DATE=${{ needs.prep.outputs.build_date }}
@@ -51,9 +51,9 @@ jobs:
     needs: prep
     uses: NereidAI/.github/.github/workflows/release-image.yml@v1
     with:
-      image-name: nereidfleet-web
+      image-name: nereidfleet-frontend
       file: deploy/images/frontend/Dockerfile
-      cache-scope: nereidfleet-web
+      cache-scope: nereidfleet-frontend
       build-args: |
         GIT_SHA=${{ github.sha }}
         BUILD_DATE=${{ needs.prep.outputs.build_date }}

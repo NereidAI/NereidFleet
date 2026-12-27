@@ -1,5 +1,20 @@
 # NereidFleet
 
+[![CI](https://github.com/NereidAI/NereidFleet/actions/workflows/ci.yml/badge.svg)](https://github.com/NereidAI/NereidFleet/actions/workflows/ci.yml)
+[![Dev Images](https://github.com/NereidAI/NereidFleet/actions/workflows/publish-dev.yml/badge.svg)](https://github.com/NereidAI/NereidFleet/actions/workflows/publish-dev.yml)
+[![DCO](https://github.com/NereidAI/NereidFleet/actions/workflows/dco.yml/badge.svg)](https://github.com/NereidAI/NereidFleet/actions/workflows/dco.yml)
+[![License](https://img.shields.io/github/license/NereidAI/NereidFleet)](LICENSE)
+[![Architectures](https://img.shields.io/badge/arch-amd64%20%7C%20arm64-627185?logo=linux&logoColor=white)](https://github.com/NereidAI/NereidFleet/actions/workflows/release.yml)
+[![Go](https://img.shields.io/badge/go-1.27.3-00ADD8?logo=go&logoColor=white)](go.mod)
+[![Node](https://img.shields.io/badge/node-%3E%3D24-339933?logo=node.js&logoColor=white)](web/package.json)
+[![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](web/package.json)
+[![Ant Design](https://img.shields.io/badge/Ant%20Design-5-0170FE?logo=antdesign&logoColor=white)](web/package.json)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)](web/package.json)
+[![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)](web/package.json)
+[![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-fe519e?logo=conventionalcommits&logoColor=white)](https://www.conventionalcommits.org/)
+[![GHCR backend](https://img.shields.io/badge/GHCR-backend-2496ED?logo=docker&logoColor=white)](https://github.com/NereidAI/NereidFleet/pkgs/container/nereidfleet-backend)
+[![GHCR frontend](https://img.shields.io/badge/GHCR-frontend-2496ED?logo=docker&logoColor=white)](https://github.com/NereidAI/NereidFleet/pkgs/container/nereidfleet-frontend)
+
 > **NereidFleet** — an open-source, business-agnostic fleet management platform for embodied-intelligence robot fleets.
 
 ## Overview
@@ -94,7 +109,7 @@ NEREIDFLEET_DATABASE_URL=postgres://user:pass@host:5432/nereidfleet?sslmode=disa
 make dev-up        # Docker Compose dev stack: PostgreSQL, migrate, API, web (non-production)
 make dev-down
 make image         # Build the API image locally (no push)
-make image-web     # Build the web console image locally (no push)
+make image-frontend     # Build the web console image locally (no push)
 make helm-lint     # Validate the Helm chart
 make helm-template # Render the Helm chart
 ```

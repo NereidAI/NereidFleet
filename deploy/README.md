@@ -56,11 +56,11 @@ only and must not be used in production. Supply `sso.clientSecret` and
 
 ## Images
 
-- `ghcr.io/nereidai/nereidfleet` — Go API (built from
+- `ghcr.io/nereidai/nereidfleet-backend` — Go API (built from
   `deploy/images/backend/Dockerfile`)
-- `ghcr.io/nereidai/nereidfleet-web` — static nginx console (built from
+- `ghcr.io/nereidai/nereidfleet-frontend` — static nginx console (built from
   `deploy/images/frontend/Dockerfile`)
 
-Local builds use `make image` / `make image-web` (three tags, no push).
+Local builds use `make image` / `make image-frontend` (three tags, no push).
 Tag-only publication uses `.github/workflows/release.yml`; pushes to main
 publish the rolling dev channel via `.github/workflows/publish-dev.yml`.

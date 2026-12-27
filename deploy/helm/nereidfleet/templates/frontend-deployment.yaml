@@ -22,7 +22,7 @@ spec:
         app.kubernetes.io/component: web
     spec:
       containers:
-        - name: nereidfleet-web
+        - name: nereidfleet-frontend
           image: "{{ .Values.frontend.image.repository }}:{{ .Values.frontend.image.tag | default .Chart.AppVersion }}"
           imagePullPolicy: {{ .Values.frontend.image.pullPolicy }}
           ports:

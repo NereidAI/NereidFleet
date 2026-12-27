@@ -3,9 +3,9 @@
 
 # syntax=docker/dockerfile:1
 
-# NereidFleet API image. Published as ghcr.io/nereidai/nereidfleet.
+# NereidFleet API image. Published as ghcr.io/nereidai/nereidfleet-backend.
 # Build context MUST be the repository root:
-#   docker buildx build -f deploy/images/backend/Dockerfile --load -t nereidfleet:0.0.0-dev .
+#   docker buildx build -f deploy/images/backend/Dockerfile --load -t nereidfleet-backend:0.0.0-dev .
 # Base images default to public coordinates; registry mirrors may be
 # injected via build args, never committed.
 
@@ -32,7 +32,7 @@ FROM ${RUNTIME_BASE}
 ARG VERSION=0.0.0-dev
 ARG GIT_SHA=unknown
 ARG BUILD_DATE=""
-LABEL org.opencontainers.image.title="nereidfleet" \
+LABEL org.opencontainers.image.title="nereidfleet-backend" \
       org.opencontainers.image.description="NereidFleet robot fleet management API" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${GIT_SHA}" \

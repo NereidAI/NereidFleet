@@ -31,7 +31,7 @@ services:
       dockerfile: deploy/images/backend/Dockerfile
       args:
         VERSION: ${NEREIDFLEET_VERSION:-0.0.0-dev}
-    image: ghcr.io/nereidai/nereidfleet:${NEREIDFLEET_VERSION:-0.0.0-dev}
+    image: ghcr.io/nereidai/nereidfleet-backend:${NEREIDFLEET_VERSION:-0.0.0-dev}
     command: ["migrate", "up"]
     environment:
       NEREIDFLEET_DATABASE_URL: postgres://nereidfleet:nereidfleet@postgres:5432/nereidfleet?sslmode=disable
@@ -46,7 +46,7 @@ services:
       dockerfile: deploy/images/backend/Dockerfile
       args:
         VERSION: ${NEREIDFLEET_VERSION:-0.0.0-dev}
-    image: ghcr.io/nereidai/nereidfleet:${NEREIDFLEET_VERSION:-0.0.0-dev}
+    image: ghcr.io/nereidai/nereidfleet-backend:${NEREIDFLEET_VERSION:-0.0.0-dev}
     environment:
       NEREIDFLEET_DATABASE_URL: postgres://nereidfleet:nereidfleet@postgres:5432/nereidfleet?sslmode=disable
       NEREIDFLEET_DEMO_DATA: "1"
@@ -68,7 +68,7 @@ services:
       args:
         VERSION: ${NEREIDFLEET_VERSION:-0.0.0-dev}
         GIT_SHA: ${NEREIDFLEET_GIT_SHA:-unknown}
-    image: ghcr.io/nereidai/nereidfleet-web:${NEREIDFLEET_VERSION:-0.0.0-dev}
+    image: ghcr.io/nereidai/nereidfleet-frontend:${NEREIDFLEET_VERSION:-0.0.0-dev}
     volumes:
       - ./nginx.dev.conf:/etc/nginx/nginx.conf:ro
     ports:

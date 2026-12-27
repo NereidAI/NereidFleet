@@ -4,8 +4,8 @@
 # syntax=docker/dockerfile:1
 
 # Static NereidFleet web console image. Published as
-# ghcr.io/nereidai/nereidfleet-web. Build context MUST be the repo root:
-#   docker buildx build -f deploy/images/frontend/Dockerfile --load -t nereidfleet-web:0.0.0-dev .
+# ghcr.io/nereidai/nereidfleet-frontend. Build context MUST be the repo root:
+#   docker buildx build -f deploy/images/frontend/Dockerfile --load -t nereidfleet-frontend:0.0.0-dev .
 
 ARG NODE_BASE=node:24-alpine
 ARG NGINX_BASE=nginx:alpine
@@ -28,7 +28,7 @@ FROM ${NGINX_BASE}
 ARG VERSION=0.0.0-dev
 ARG GIT_SHA=unknown
 ARG BUILD_DATE=""
-LABEL org.opencontainers.image.title="nereidfleet-web" \
+LABEL org.opencontainers.image.title="nereidfleet-frontend" \
       org.opencontainers.image.description="NereidFleet web console" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${GIT_SHA}" \

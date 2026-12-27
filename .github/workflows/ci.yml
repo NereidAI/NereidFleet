@@ -112,8 +112,8 @@ jobs:
           push: false
           build-args: |
             VERSION=0.0.0-dev
-          cache-from: type=gha,scope=nereidfleet
-          cache-to: type=gha,mode=max,scope=nereidfleet
+          cache-from: type=gha,scope=nereidfleet-backend
+          cache-to: type=gha,mode=max,scope=nereidfleet-backend
           provenance: false
           sbom: false
 
@@ -126,7 +126,7 @@ jobs:
           push: false
           build-args: |
             VERSION=0.0.0-dev
-          cache-from: type=gha,scope=nereidfleet-web
-          cache-to: type=gha,mode=max,scope=nereidfleet-web
+          cache-from: type=gha,scope=nereidfleet-frontend
+          cache-to: type=gha,mode=max,scope=nereidfleet-frontend
           provenance: false
           sbom: false

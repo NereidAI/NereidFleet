@@ -58,6 +58,6 @@ src/
 ## Deployment
 
 The production image is a static nginx container built by
-`deploy/images/frontend/Dockerfile` (`ghcr.io/nereidai/nereidfleet-web`).
+`deploy/images/frontend/Dockerfile` (`ghcr.io/nereidai/nereidfleet-frontend`).
 Path splitting between the API and console happens at the Ingress; the dev
 compose stack uses `deploy/compose/nginx.dev.conf` to proxy `/v1`.

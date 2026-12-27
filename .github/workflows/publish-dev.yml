@@ -36,9 +36,9 @@ jobs:
     needs: prep
     uses: NereidAI/.github/.github/workflows/publish-dev-image.yml@v1
     with:
-      image-name: nereidfleet
+      image-name: nereidfleet-backend
       file: deploy/images/backend/Dockerfile
-      cache-scope: nereidfleet
+      cache-scope: nereidfleet-backend
       build-args: |
         GIT_SHA=${{ github.sha }}
         BUILD_DATE=${{ needs.prep.outputs.build_date }}
@@ -48,9 +48,9 @@ jobs:
     needs: prep
     uses: NereidAI/.github/.github/workflows/publish-dev-image.yml@v1
     with:
-      image-name: nereidfleet-web
+      image-name: nereidfleet-frontend
       file: deploy/images/frontend/Dockerfile
-      cache-scope: nereidfleet-web
+      cache-scope: nereidfleet-frontend
       build-args: |
         GIT_SHA=${{ github.sha }}
         BUILD_DATE=${{ needs.prep.outputs.build_date }}

@@ -13,8 +13,8 @@ GOPROXY ?= $(shell go env GOPROXY)
 export GOPROXY
 
 REGISTRY ?= ghcr.io/nereidai
-IMAGE_NAME ?= nereidfleet
-WEB_IMAGE_NAME ?= nereidfleet-web
+IMAGE_NAME ?= nereidfleet-backend
+FRONTEND_IMAGE_NAME ?= nereidfleet-frontend
 # No VERSION file: the git tag is the single version source. On an exact v*
 # tag checkout use its bare SemVer (v0.0.1 -> 0.0.1); any other checkout
 # builds the rolling dev channel 0.0.0-dev. CI may inject VERSION.
@@ -23,7 +23,7 @@ TAG ?= $(VERSION)
 GIT_SHA ?= $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
 BUILD_TS ?= $(shell date -u +%Y%m%d-%H%M)
 IMAGE ?= $(REGISTRY)/$(IMAGE_NAME):$(TAG)
-WEB_IMAGE ?= $(REGISTRY)/$(WEB_IMAGE_NAME):$(TAG)
+FRONTEND_IMAGE ?= $(REGISTRY)/$(FRONTEND_IMAGE_NAME):$(TAG)
 RELEASE ?= nereidfleet
 NAMESPACE ?= nereidfleet
 CHART_DIR ?= deploy/helm/nereidfleet
@@ -36,7 +36,7 @@ BINARY := nereidfleet-api
 LDFLAGS := -ldflags "-X github.com/nereidai/nereidfleet/internal/version.Version=$(VERSION) -X github.com/nereidai/nereidfleet/internal/version.GitSHA=$(GIT_SHA)"
 
 .PHONY: help build build-local clean test test-cover vet lint fmt verify \
-	image image-web helm-lint helm-template helm-package install uninstall \
+	image image-frontend helm-lint helm-template helm-package install uninstall \
 	dev-up dev-down dev-logs
 
 help: ## Show available targets
@@ -91,16 +91,16 @@ image: ## Build and tag the API image locally (no push)
 		-t $(REGISTRY)/$(IMAGE_NAME):$(VERSION)-$(BUILD_TS) \
 		-t $(REGISTRY)/$(IMAGE_NAME):$(VERSION)-$(GIT_SHA) .
 
-image-web: ## Build and tag the web console image locally (no push)
+image-frontend: ## Build and tag the web console image locally (no push)
 	docker build -f deploy/images/frontend/Dockerfile \
 		--build-arg VERSION=$(VERSION) \
 		--build-arg GIT_SHA=$(GIT_SHA) \
 		--build-arg BUILD_DATE=$(shell date -u +%Y-%m-%dT%H:%M:%SZ) \
 		--build-arg VITE_APP_VERSION=$(VERSION) \
 		--build-arg NPM_REGISTRY="$(NPM_REGISTRY)" \
-		-t $(WEB_IMAGE) \
-		-t $(REGISTRY)/$(WEB_IMAGE_NAME):$(VERSION)-$(BUILD_TS) \
-		-t $(REGISTRY)/$(WEB_IMAGE_NAME):$(VERSION)-$(GIT_SHA) .
+		-t $(FRONTEND_IMAGE) \
+		-t $(REGISTRY)/$(FRONTEND_IMAGE_NAME):$(VERSION)-$(BUILD_TS) \
+		-t $(REGISTRY)/$(FRONTEND_IMAGE_NAME):$(VERSION)-$(GIT_SHA) .
 
 helm-lint: ## Lint the Helm chart
 	helm lint $(CHART_DIR)
