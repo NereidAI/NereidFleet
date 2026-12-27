@@ -27,6 +27,8 @@ export default {
     refresh: "Refresh",
     empty: "No data",
     actions: "Actions",
+    total: "{{total}} items",
+    all: "All",
   },
   pages: {
     login: {
@@ -52,6 +54,10 @@ export default {
       capabilities: "Capabilities",
       enabled: "Enabled",
       empty: "No devices registered",
+      searchPlaceholder: "Search devices by id, name, zone or capability",
+      filterClass: "Class",
+      filterStatus: "Status",
+      filterZone: "Zone",
     },
     jobs: {
       createTitle: "Create job",
@@ -71,6 +77,9 @@ export default {
       createdOk: "Job created",
       cancelOk: "Cancellation requested",
       failed: "Request failed",
+      searchPlaceholder: "Search jobs by id, type or target robot",
+      filterState: "State",
+      filterType: "Type",
     },
     workSets: {
       createTitle: "Create work set",
@@ -93,6 +102,8 @@ export default {
       createdOk: "Work set allocated",
       failed: "Allocation failed",
       item: "Item",
+      searchPlaceholder: "Search work sets by id, name or selected device",
+      filterState: "State",
     },
     profile: {
       subject: "Subject (sub)",

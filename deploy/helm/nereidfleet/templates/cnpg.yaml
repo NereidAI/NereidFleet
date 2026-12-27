@@ -1,6 +1,9 @@
 # Copyright (C) 2026 NereidAI
 # SPDX-License-Identifier: Apache-2.0
 {{- if eq .Values.postgresql.mode "cnpg" }}
+{{- if not .Values.postgresql.password }}
+{{- fail "postgresql.password is required when postgresql.mode is \"cnpg\"" }}
+{{- end }}
 apiVersion: v1
 kind: Secret
 metadata:

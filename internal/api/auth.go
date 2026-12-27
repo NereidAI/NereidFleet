@@ -5,6 +5,7 @@ package api
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/nereidai/nereidfleet/internal/auth"
@@ -32,9 +33,18 @@ func (s *Server) currentIdentity(r *http.Request) (auth.Identity, bool) {
 	return auth.ReadSession(s.authCfg.SessionSecret, cookie.Value, s.now())
 }
 
-// requestIsHTTPS detects TLS terminated either directly or at the ingress.
+// requestIsHTTPS detects TLS terminated either directly or at the ingress,
+// including comma-separated X-Forwarded-Proto chains added by proxies.
 func requestIsHTTPS(r *http.Request) bool {
-	return r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https"
+	if r.TLS != nil {
+		return true
+	}
+	for _, part := range strings.Split(r.Header.Get("X-Forwarded-Proto"), ",") {
+		if strings.EqualFold(strings.TrimSpace(part), "https") {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
@@ -52,13 +62,14 @@ func (s *Server) authNSCallback(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "missing ticket"})
 		return
 	}
-	identity, err := auth.VerifyTicket(r.Context(), s.authCfg, ticket)
+	result, err := auth.VerifyTicket(r.Context(), s.authCfg, ticket)
 	if err != nil {
 		// Expired/consumed/unknown tickets bounce back to the NS entry
 		// for a fresh ticket; never leak verification details to the browser.
 		http.Redirect(w, r, s.authCfg.EntryURL("/"), http.StatusFound)
 		return
 	}
+	identity := result.Identity
 	token, err := auth.SignSession(s.authCfg.SessionSecret, identity, sessionTTL, s.now())
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "session creation failed"})
@@ -73,7 +84,10 @@ func (s *Server) authNSCallback(w http.ResponseWriter, r *http.Request) {
 		SameSite: http.SameSiteLaxMode,
 		MaxAge:   int(sessionTTL.Seconds()),
 	})
-	to := auth.SafeRedirectTo(r.URL.Query().Get("to"))
+	to := auth.SafeRedirectTo(result.To)
+	if to == "/" {
+		to = auth.SafeRedirectTo(r.URL.Query().Get("to"))
+	}
 	http.Redirect(w, r, to, http.StatusFound) //nolint:gosec // G710: target validated by SafeRedirectTo as same-origin relative path
 }
 

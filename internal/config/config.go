@@ -14,6 +14,8 @@ import (
 	"strconv"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/nereidai/nereidfleet/internal/auth"
 )
 
 type Config struct {
@@ -35,7 +37,7 @@ type Config struct {
 	// Adapter selects the ConnectivityPort implementation: fake (default) or
 	// sim (deterministic multi-device scripted fleet).
 	Adapter string `yaml:"adapter"`
-	// Link holds the optional NereidLink northbound service-account credentials.
+	// Link holds optional NereidLink northbound service-account credentials.
 	Link LinkConfig `yaml:"link"`
 	// SSO holds the NereidSphere ticket (mode ns) or local break-glass
 	// (mode local) authentication settings.
@@ -72,7 +74,7 @@ func Load() (Config, error) {
 			Mode: "local",
 			NS: NSConfig{
 				ProductID:    "nereidfleet",
-				CallbackPath: "/v1/auth/ns-callback",
+				CallbackPath: "/auth/ns-callback",
 			},
 		},
 	}
@@ -100,7 +102,7 @@ func Load() (Config, error) {
 			cfg.SSO.NS.ProductID = "nereidfleet"
 		}
 		if cfg.SSO.NS.CallbackPath == "" {
-			cfg.SSO.NS.CallbackPath = "/v1/auth/ns-callback"
+			cfg.SSO.NS.CallbackPath = "/auth/ns-callback"
 		}
 	}
 
@@ -140,6 +142,17 @@ func Load() (Config, error) {
 	applyEnv(&cfg.SSO.SessionSecret, "NEREIDFLEET_SESSION_SECRET")
 	if cfg.SSO.Mode != "local" && cfg.SSO.Mode != "ns" {
 		return Config{}, fmt.Errorf("unsupported sso mode %q (want local or ns)", cfg.SSO.Mode)
+	}
+	authCfg := auth.Config{
+		Mode:          cfg.SSO.Mode,
+		NSBaseURL:     cfg.SSO.NS.BaseURL,
+		ProductID:     cfg.SSO.NS.ProductID,
+		ClientSecret:  cfg.SSO.NS.ClientSecret,
+		CallbackPath:  cfg.SSO.NS.CallbackPath,
+		SessionSecret: cfg.SSO.SessionSecret,
+	}
+	if err := authCfg.Validate(); err != nil {
+		return Config{}, fmt.Errorf("sso config: %w", err)
 	}
 	return cfg, nil
 }

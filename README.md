@@ -44,7 +44,7 @@ Transport details stay behind the `internal/port` connectivity boundary; domain 
 ### Prerequisites
 
 - Go 1.27.3
-- Node.js 20+ (for the web console)
+- Node.js 24 (for the web console)
 - Docker and Docker Compose (for local database and container workflows)
 - Helm 3.18+ (for Kubernetes deployment)
 
@@ -74,7 +74,8 @@ Configuration is loaded from defaults, an optional YAML file (`NEREIDFLEET_CONFI
 - `POST /v1/allocation/plan`
 - `GET/POST /v1/work-sets`, `GET /v1/work-sets/{id}`, `GET /v1/assignments/{id}`
 - `GET /v1/openapi.json` — OpenAPI 3.1 document generated from the route descriptors
-- `GET /v1/auth/login`, `GET /v1/auth/ns-callback`, `GET /v1/auth/me`, `GET /v1/auth/logout` — SSO session endpoints
+- `GET /api/docs` — embedded offline Swagger UI; `GET /api/docs/openapi.json` serves the same spec
+- `GET /v1/auth/login`, `GET /v1/auth/me`, `GET /v1/auth/logout` and the configured callback path (default `/auth/ns-callback`) — SSO session endpoints
 
 Machine routes under `/internal/v1/` require `Authorization: Bearer <token>` when `NEREIDFLEET_INTERNAL_TOKEN` is configured:
 
@@ -92,7 +93,13 @@ NS_CLIENT_ID=nereidfleet NS_CLIENT_SECRET=<client-secret> \
 NEREIDFLEET_SESSION_SECRET=<session-secret> go run ./cmd/nereidfleet-api
 ```
 
-In `ns` mode the browser signs in through `/v1/auth/login`; the backend verifies the one-time ticket server-to-server and sets a signed HttpOnly session cookie. API routes require that session.
+In `ns` mode the browser signs in through `/v1/auth/login`; the backend verifies the one-time ticket server-to-server and sets a signed HttpOnly session cookie. The callback path defaults to `/auth/ns-callback` and can be overridden with `SSO_CALLBACK_PATH` / `sso.callback_path` (single-slash relative path). `SSO_MODE=ns` fails closed at startup unless `NS_BASE_URL`, `NS_CLIENT_SECRET`, and `NEREIDFLEET_SESSION_SECRET` are configured; `SSO_MODE=local` is for local development only.
+
+Public in `ns` mode: `/healthz`, `/v1/openapi.json`, `/api/docs*`, `/v1/auth/*`, the configured callback path, and `/internal/*` (machine bearer token). Other `/v1/*` routes require the session. Minimal RBAC: authenticated users may read GET routes; `operator` or `admin` is required for job dispatch/cancel, work requests, work sets, and allocation; device registration requires `admin`. Mutating browser requests check the `Origin` header against the request host.
+
+Dev compose (`deploy/compose/nginx.dev.conf`) and the Vite dev server proxy the `/v1/` and `/auth/` prefixes to the backend (with `/auth/login` kept on the SPA) plus `/api/docs`. The default callback `/auth/ns-callback` and any `/v1/...` callback work out of the box; a custom callback path outside those prefixes requires updating the dev proxy rules (the Helm Ingress routes the configured callback path explicitly).
+
+Known deferred item: just-in-time persistence of a local user/role table keyed by `identity.sub` is not implemented in this slice. The validated identity snapshot and roles are carried in the signed session and refreshed at each NS login; there is no local user administration surface yet.
 
 ### Database
 
@@ -108,10 +115,10 @@ NEREIDFLEET_DATABASE_URL=postgres://user:pass@host:5432/nereidfleet?sslmode=disa
 ```bash
 make dev-up        # Docker Compose dev stack: PostgreSQL, migrate, API, web (non-production)
 make dev-down
-make image         # Build the API image locally (no push)
-make image-frontend     # Build the web console image locally (no push)
-make helm-lint     # Validate the Helm chart
-make helm-template # Render the Helm chart
+make image          # Build the backend image locally (no push)
+make image-frontend # Build the frontend image locally (no push)
+make helm-lint      # Validate the Helm chart
+make helm-template  # Render the Helm chart
 ```
 
 - **Compose**: `deploy/compose/docker-compose.dev.yml` is a local development and demo stack.
@@ -129,7 +136,8 @@ NereidFleet/
 │   ├── port/               # Device Connectivity Port interfaces
 │   ├── adapter/            # fake, scripted sim, and compile-safe Link adapter stub
 │   ├── service/            # Robot, job, event, allocation, and work-set services
-│   ├── api/                # HTTP API, OpenAPI 3.1, auth routes
+│   ├── api/                # HTTP API, OpenAPI 3.1, Swagger UI, auth routes
+│   ├── apidocs/            # Embedded offline Swagger UI assets
 │   ├── auth/               # Ticket verification and signed sessions
 │   ├── audit/              # Audit event vocabulary and sinks
 │   ├── config/             # YAML + env configuration loader

@@ -1,11 +1,13 @@
 // Copyright (C) 2026 NereidAI
 // SPDX-License-Identifier: Apache-2.0
 
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { App, Button, Card, Form, Input, InputNumber, Select, Space, Table, Tag } from "antd";
+import { ReloadOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
 
+import FilterSearchBar from "../components/FilterSearchBar";
 import PageHeader from "../components/PageHeader";
 import { createWorkSet, extractError, listJobTypes, listWorkSets } from "../api/client";
 import { formatTimestamp } from "../utils/formatTime";
@@ -36,6 +38,34 @@ export default function WorkSetsPage() {
   const firstType = jobTypes.data?.[0]?.name ?? "generic-move";
   const [name, setName] = useState("work-set-1");
   const [items, setItems] = useState<DraftItem[]>([defaultItem("generic-move")]);
+
+  const [search, setSearch] = useState("");
+  const [stateFilter, setStateFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, stateFilter]);
+
+  const filteredWorkSets = useMemo(() => {
+    const all = workSets.data ?? [];
+    const q = search.trim().toLowerCase();
+    return all.filter((ws) => {
+      if (stateFilter && ws.aggregate_state !== stateFilter) return false;
+      if (!q) return true;
+      const selected = (ws.assignments ?? []).map((a) => a.selected_device_id ?? "").join(" ");
+      return [ws.id, ws.name, selected].join(" ").toLowerCase().includes(q);
+    });
+  }, [workSets.data, search, stateFilter]);
+
+  const states = useMemo(
+    () =>
+      Array.from(
+        new Set((workSets.data ?? []).map((ws) => ws.aggregate_state).filter(Boolean)),
+      ),
+    [workSets.data],
+  );
 
   const create = useMutation({
     mutationFn: () =>
@@ -110,7 +140,19 @@ export default function WorkSetsPage() {
 
   return (
     <>
-      <PageHeader title={t("nav.workSets")} helpId="work-sets" />
+      <PageHeader
+        title={t("nav.workSets")}
+        helpId="work-sets"
+        extra={
+          <Button
+            icon={<ReloadOutlined />}
+            loading={workSets.isFetching}
+            onClick={() => void queryClient.invalidateQueries({ queryKey: ["work-sets"] })}
+          >
+            {t("common.refresh")}
+          </Button>
+        }
+      />
       <Card title={t("pages.workSets.createTitle")} style={{ marginBottom: 16 }}>
         <Form layout="vertical" onFinish={() => create.mutate()}>
           <Form.Item label={t("pages.workSets.name")}>
@@ -182,12 +224,37 @@ export default function WorkSetsPage() {
         </Form>
       </Card>
       <Card title={t("nav.workSets")}>
+        <FilterSearchBar
+          filters={[
+            {
+              key: "state",
+              placeholder: t("pages.workSets.filterState"),
+              value: stateFilter,
+              onChange: setStateFilter,
+              options: states.map((state) => ({ value: state, label: state })),
+            },
+          ]}
+          searchValue={search}
+          searchPlaceholder={t("pages.workSets.searchPlaceholder")}
+          onSearchChange={setSearch}
+        />
         <Table
           rowKey="id"
           loading={workSets.isLoading}
-          dataSource={workSets.data ?? []}
+          dataSource={filteredWorkSets}
           locale={{ emptyText: t("pages.workSets.empty") }}
           expandable={{ expandedRowRender: expandedRow }}
+          pagination={{
+            current: page,
+            pageSize,
+            showSizeChanger: true,
+            pageSizeOptions: [10, 20, 50],
+            showTotal: (total) => t("common.total", { total }),
+            onChange: (nextPage, nextSize) => {
+              setPage(nextPage);
+              setPageSize(nextSize);
+            },
+          }}
           columns={[
             { title: t("pages.workSets.id"), dataIndex: "id" },
             { title: t("pages.workSets.name"), dataIndex: "name" },

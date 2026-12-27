@@ -33,7 +33,7 @@ const (
 	SessionCookie = "nereidfleet_session"
 
 	defaultProductID     = "nereidfleet"
-	defaultCallbackPath  = "/v1/auth/ns-callback"
+	defaultCallbackPath  = "/auth/ns-callback"
 	defaultSessionTTL    = 8 * time.Hour
 	defaultSessionSecret = "dev-only-change-me" //nolint:gosec // development break-glass default; production injects NEREIDFLEET_SESSION_SECRET
 )
@@ -59,7 +59,9 @@ type Config struct {
 	SessionSecret string
 }
 
-// Normalize fills empty fields with suite-standard defaults.
+// Normalize fills empty fields with suite-standard defaults. The development
+// session secret is only applied in local mode; ns mode must be configured
+// explicitly and fails closed through Validate.
 func (c Config) Normalize() Config {
 	if c.Mode == "" {
 		c.Mode = ModeLocal
@@ -70,11 +72,66 @@ func (c Config) Normalize() Config {
 	if c.CallbackPath == "" {
 		c.CallbackPath = defaultCallbackPath
 	}
-	if c.SessionSecret == "" {
+	if c.Mode == ModeLocal && c.SessionSecret == "" {
 		c.SessionSecret = defaultSessionSecret
 	}
 	c.NSBaseURL = strings.TrimRight(c.NSBaseURL, "/")
 	return c
+}
+
+// ValidateCallbackPath enforces a single-slash rooted relative path without
+// path-doubling, absolute URL components, backslashes, control characters,
+// or query/fragment parts.
+func ValidateCallbackPath(path string) error {
+	if path == "" {
+		return errors.New("callback path is required")
+	}
+	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") {
+		return fmt.Errorf("callback path %q must be a single-slash rooted relative path", path)
+	}
+	for _, r := range path {
+		if r < 0x20 || r == 0x7f {
+			return fmt.Errorf("callback path contains control characters")
+		}
+	}
+	if strings.ContainsAny(path, "\\?#") {
+		return fmt.Errorf("callback path %q contains unsupported characters", path)
+	}
+	parsed, err := url.Parse(path)
+	if err != nil || parsed.Scheme != "" || parsed.Host != "" {
+		return fmt.Errorf("callback path %q must be relative", path)
+	}
+	return nil
+}
+
+// Validate checks the auth configuration. In ns mode every ticket exchange
+// dependency and the session signing secret must be explicitly configured;
+// local mode remains the development break-glass path.
+func (c Config) Validate() error {
+	c = c.Normalize()
+	if c.Mode != ModeLocal && c.Mode != ModeNS {
+		return fmt.Errorf("unsupported sso mode %q", c.Mode)
+	}
+	if err := ValidateCallbackPath(c.CallbackPath); err != nil {
+		return err
+	}
+	if c.Mode != ModeNS {
+		return nil
+	}
+	if c.NSBaseURL == "" {
+		return errors.New("sso.mode=ns requires NS_BASE_URL / sso.ns.base_url")
+	}
+	parsed, err := url.Parse(c.NSBaseURL)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return fmt.Errorf("NS_BASE_URL %q must be an absolute http(s) URL", c.NSBaseURL)
+	}
+	if c.ClientSecret == "" {
+		return errors.New("sso.mode=ns requires NS_CLIENT_SECRET / sso.ns.client_secret")
+	}
+	if c.SessionSecret == "" {
+		return errors.New("sso.mode=ns requires NEREIDFLEET_SESSION_SECRET / sso.session_secret")
+	}
+	return nil
 }
 
 // LocalIdentity is the break-glass development administrator returned in
@@ -122,7 +179,7 @@ type sessionPayload struct {
 // HMAC-SHA256 signature), matching the sibling product implementation.
 func SignSession(secret string, identity Identity, ttl time.Duration, now time.Time) (string, error) {
 	if secret == "" {
-		secret = defaultSessionSecret
+		return "", errors.New("session secret is required")
 	}
 	if ttl <= 0 {
 		ttl = defaultSessionTTL
@@ -151,7 +208,7 @@ func SignSession(secret string, identity Identity, ttl time.Duration, now time.T
 // ReadSession validates the token signature and expiry.
 func ReadSession(secret, token string, now time.Time) (Identity, bool) {
 	if secret == "" {
-		secret = defaultSessionSecret
+		return Identity{}, false
 	}
 	body, signature, ok := strings.Cut(token, ".")
 	if !ok || body == "" || signature == "" {
@@ -190,11 +247,16 @@ func sign(secret, body string) string {
 	return hex.EncodeToString(mac.Sum(nil))
 }
 
-// SafeRedirectTo only allows a same-origin relative path, preventing open
-// redirects on the callback return path.
+// SafeRedirectTo only allows a same-origin relative path without backslashes
+// or control characters, preventing open redirects on the callback path.
 func SafeRedirectTo(value string) string {
 	if value == "" || !strings.HasPrefix(value, "/") || strings.HasPrefix(value, "//") {
 		return "/"
+	}
+	for _, r := range value {
+		if r < 0x20 || r == 0x7f || r == '\\' {
+			return "/"
+		}
 	}
 	parsed, err := url.Parse(value)
 	if err != nil || parsed.Scheme != "" || parsed.Host != "" {
@@ -212,24 +274,31 @@ type verifyRequest struct {
 	Ticket string `json:"ticket"`
 }
 
-// VerifyTicket exchanges a single-use NS ticket server to server. Errors
-// never include the client secret or ticket value.
-func VerifyTicket(ctx context.Context, cfg Config, ticket string) (Identity, error) {
+// TicketResult is the verified NS identity plus its validated return path.
+type TicketResult struct {
+	Identity Identity
+	To       string
+}
+
+// VerifyTicket exchanges a single-use NS ticket server to server and returns
+// the identity snapshot and the NS-supplied return path. Errors never include
+// the client secret or ticket value.
+func VerifyTicket(ctx context.Context, cfg Config, ticket string) (TicketResult, error) {
 	cfg = cfg.Normalize()
-	if cfg.NSBaseURL == "" {
-		return Identity{}, errors.New("NS_BASE_URL is not configured")
+	if err := cfg.Validate(); err != nil {
+		return TicketResult{}, err
 	}
 	if ticket == "" {
-		return Identity{}, errors.New("missing ticket")
+		return TicketResult{}, errors.New("missing ticket")
 	}
 	body, err := json.Marshal(verifyRequest{Ticket: ticket})
 	if err != nil {
-		return Identity{}, err
+		return TicketResult{}, err
 	}
 	endpoint := cfg.NSBaseURL + "/api/v1/auth/ticket/verify"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
-		return Identity{}, err
+		return TicketResult{}, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-NS-Client-Id", cfg.ProductID)
@@ -238,26 +307,26 @@ func VerifyTicket(ctx context.Context, cfg Config, ticket string) (Identity, err
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
-		return Identity{}, err
+		return TicketResult{}, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return Identity{}, err
+		return TicketResult{}, err
 	}
 	if resp.StatusCode != http.StatusOK {
-		return Identity{}, fmt.Errorf("ticket verify rejected with status %d", resp.StatusCode)
+		return TicketResult{}, fmt.Errorf("ticket verify rejected with status %d", resp.StatusCode)
 	}
 	var parsed verifyResponse
 	if err := json.Unmarshal(raw, &parsed); err != nil {
-		return Identity{}, fmt.Errorf("decode ticket verify response: %w", err)
+		return TicketResult{}, fmt.Errorf("decode ticket verify response: %w", err)
 	}
 	identity := parsed.Identity
 	if identity.Sub == "" {
-		return Identity{}, errors.New("ticket verify response missing identity.sub")
+		return TicketResult{}, errors.New("ticket verify response missing identity.sub")
 	}
 	if len(identity.Roles) == 0 {
 		identity.Roles = []string{"user"}
 	}
-	return identity, nil
+	return TicketResult{Identity: identity, To: SafeRedirectTo(parsed.To)}, nil
 }
