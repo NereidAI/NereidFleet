@@ -1,0 +1,67 @@
+# Copyright (C) 2026 NereidAI
+# SPDX-License-Identifier: Apache-2.0
+
+# Rolling dev channel: every push to main publishes the floating 0.0.0-dev
+# and immutable 0.0.0-dev-<short-sha> tags via the organization reusable
+# workflows. Pull requests never trigger publication.
+name: Publish Dev Images
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: publish-dev-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prep:
+    name: Derive image build metadata
+    runs-on: ubuntu-latest
+    outputs:
+      build_date: ${{ steps.meta.outputs.build_date }}
+      immutable: ${{ steps.meta.outputs.immutable }}
+    steps:
+      - id: meta
+        run: |
+          echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          echo "immutable=0.0.0-dev-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+  publish-dev-backend:
+    name: Build and publish API dev image
+    needs: prep
+    uses: NereidAI/.github/.github/workflows/publish-dev-image.yml@v1
+    with:
+      image-name: nereidfleet
+      file: deploy/images/backend/Dockerfile
+      cache-scope: nereidfleet
+      build-args: |
+        GIT_SHA=${{ github.sha }}
+        BUILD_DATE=${{ needs.prep.outputs.build_date }}
+
+  publish-dev-frontend:
+    name: Build and publish web dev image
+    needs: prep
+    uses: NereidAI/.github/.github/workflows/publish-dev-image.yml@v1
+    with:
+      image-name: nereidfleet-web
+      file: deploy/images/frontend/Dockerfile
+      cache-scope: nereidfleet-web
+      build-args: |
+        GIT_SHA=${{ github.sha }}
+        BUILD_DATE=${{ needs.prep.outputs.build_date }}
+        VITE_APP_VERSION=${{ needs.prep.outputs.immutable }}
+
+  publish-dev-chart:
+    name: Publish dev Helm chart
+    needs: [publish-dev-backend, publish-dev-frontend]
+    uses: NereidAI/.github/.github/workflows/publish-chart.yml@v1
+    with:
+      chart-path: deploy/helm/nereidfleet
+      chart-name: nereidfleet
+      channel: development
+      values-files: deploy/helm/nereidfleet/values-example.yaml

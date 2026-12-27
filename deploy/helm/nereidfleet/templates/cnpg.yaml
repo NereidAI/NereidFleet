@@ -1,0 +1,45 @@
+# Copyright (C) 2026 NereidAI
+# SPDX-License-Identifier: Apache-2.0
+{{- if eq .Values.postgresql.mode "cnpg" }}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ .Release.Name }}-pg-creds
+  labels:
+    {{- include "nereidfleet.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgresql
+type: Opaque
+stringData:
+  username: {{ .Values.postgresql.username | quote }}
+  password: {{ .Values.postgresql.password | quote }}
+  database: {{ .Values.postgresql.database | quote }}
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: {{ .Release.Name }}-postgresql
+  labels:
+    {{- include "nereidfleet.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgresql
+spec:
+  description: NereidFleet PostgreSQL (CloudNativePG)
+  instances: {{ .Values.postgresql.cnpg.instances }}
+  primaryUpdateStrategy: unsupervised
+  bootstrap:
+    initdb:
+      database: {{ .Values.postgresql.database | quote }}
+      owner: {{ .Values.postgresql.username | quote }}
+      secret:
+        name: {{ .Release.Name }}-pg-creds
+  storage:
+    size: {{ .Values.postgresql.cnpg.size }}
+    {{- with .Values.postgresql.cnpg.storageClass }}
+    storageClass: {{ . | quote }}
+    {{- end }}
+  resources:
+    {{- toYaml .Values.postgresql.cnpg.resources | nindent 4 }}
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: preferred
+{{- end }}

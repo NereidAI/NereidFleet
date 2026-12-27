@@ -1,0 +1,81 @@
+# Copyright (C) 2026 NereidAI
+# SPDX-License-Identifier: Apache-2.0
+#
+# Local development / demo stack: PostgreSQL, explicit migrate job, API and
+# static web console. NOT a production path; use the Helm chart for supported
+# production deployments.
+
+name: nereidfleet
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: nereidfleet
+      POSTGRES_PASSWORD: nereidfleet
+      POSTGRES_DB: nereidfleet
+    ports:
+      - "${NEREIDFLEET_DB_PORT:-55432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nereidfleet -d nereidfleet"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: ../..
+      dockerfile: deploy/images/backend/Dockerfile
+      args:
+        VERSION: ${NEREIDFLEET_VERSION:-0.0.0-dev}
+    image: ghcr.io/nereidai/nereidfleet:${NEREIDFLEET_VERSION:-0.0.0-dev}
+    command: ["migrate", "up"]
+    environment:
+      NEREIDFLEET_DATABASE_URL: postgres://nereidfleet:nereidfleet@postgres:5432/nereidfleet?sslmode=disable
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    build:
+      context: ../..
+      dockerfile: deploy/images/backend/Dockerfile
+      args:
+        VERSION: ${NEREIDFLEET_VERSION:-0.0.0-dev}
+    image: ghcr.io/nereidai/nereidfleet:${NEREIDFLEET_VERSION:-0.0.0-dev}
+    environment:
+      NEREIDFLEET_DATABASE_URL: postgres://nereidfleet:nereidfleet@postgres:5432/nereidfleet?sslmode=disable
+      NEREIDFLEET_DEMO_DATA: "1"
+      NEREIDFLEET_ADAPTER: sim
+      NEREIDFLEET_INTERNAL_TOKEN: ${NEREIDFLEET_INTERNAL_TOKEN:-dev-internal-token}
+      SSO_MODE: ${SSO_MODE:-local}
+      PORT: "8090"
+    ports:
+      - "${NEREIDFLEET_API_PORT:-8090}:8090"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ../..
+      dockerfile: deploy/images/frontend/Dockerfile
+      args:
+        VERSION: ${NEREIDFLEET_VERSION:-0.0.0-dev}
+        GIT_SHA: ${NEREIDFLEET_GIT_SHA:-unknown}
+    image: ghcr.io/nereidai/nereidfleet-web:${NEREIDFLEET_VERSION:-0.0.0-dev}
+    volumes:
+      - ./nginx.dev.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "${NEREIDFLEET_WEB_PORT:-8081}:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:

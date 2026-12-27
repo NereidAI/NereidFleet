@@ -1,0 +1,88 @@
+# Copyright (C) 2026 NereidAI
+# SPDX-License-Identifier: Apache-2.0
+
+# Tag-only release publication. A pushed v* tag is the only trigger; the git
+# tag is the single version source (no VERSION file). The reusable
+# organization workflows own SemVer validation, bare VERSION derivation,
+# multi-arch build, three-tag publication (no latest) and GHCR login. Two
+# images are published per tag: nereidfleet (API) and nereidfleet-web
+# (static console). Cache scopes MUST match ci.yml byte-for-byte.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prep:
+    name: Derive image build metadata
+    runs-on: ubuntu-latest
+    outputs:
+      build_date: ${{ steps.meta.outputs.build_date }}
+      app_version: ${{ steps.meta.outputs.app_version }}
+    steps:
+      - id: meta
+        run: |
+          echo "build_date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+          echo "app_version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+  release-backend:
+    name: Build and publish API image
+    needs: prep
+    uses: NereidAI/.github/.github/workflows/release-image.yml@v1
+    with:
+      image-name: nereidfleet
+      file: deploy/images/backend/Dockerfile
+      cache-scope: nereidfleet
+      build-args: |
+        GIT_SHA=${{ github.sha }}
+        BUILD_DATE=${{ needs.prep.outputs.build_date }}
+
+  release-frontend:
+    name: Build and publish web image
+    needs: prep
+    uses: NereidAI/.github/.github/workflows/release-image.yml@v1
+    with:
+      image-name: nereidfleet-web
+      file: deploy/images/frontend/Dockerfile
+      cache-scope: nereidfleet-web
+      build-args: |
+        GIT_SHA=${{ github.sha }}
+        BUILD_DATE=${{ needs.prep.outputs.build_date }}
+        VITE_APP_VERSION=${{ needs.prep.outputs.app_version }}
+
+  release-chart:
+    name: Publish Helm chart
+    needs: [release-backend, release-frontend]
+    uses: NereidAI/.github/.github/workflows/publish-chart.yml@v1
+    with:
+      chart-path: deploy/helm/nereidfleet
+      chart-name: nereidfleet
+      channel: release
+      values-files: deploy/helm/nereidfleet/values-example.yaml
+
+  github-release:
+    name: Create GitHub Release entry
+    needs: [release-backend, release-frontend, release-chart]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Create release with generated notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            echo "GitHub Release ${GITHUB_REF_NAME} already exists; leaving it unchanged"
+          else
+            gh release create "${GITHUB_REF_NAME}" --generate-notes
+          fi

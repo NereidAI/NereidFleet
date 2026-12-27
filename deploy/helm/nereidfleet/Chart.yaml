@@ -1,0 +1,9 @@
+# Copyright (C) 2026 NereidAI
+# SPDX-License-Identifier: Apache-2.0
+
+apiVersion: v2
+name: nereidfleet
+description: NereidFleet robot fleet management platform (API, web console, CNPG-backed ledger)
+type: application
+version: "0.0.0-dev"
+appVersion: "0.0.0-dev"

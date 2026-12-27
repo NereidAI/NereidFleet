@@ -1,0 +1,25 @@
+# Copyright (C) 2026 NereidAI
+# SPDX-License-Identifier: Apache-2.0
+#
+# Example JobType registry. Vertical applications register their own types
+# in their own files; the core never interprets the parameters.
+# Schema subset: type/required/properties(+enum)/additionalProperties:false.
+
+- name: generic-move
+  description: Move a navigation-capable robot to a generic destination.
+  require_profile: robot-nav
+  schema:
+    type: object
+    additionalProperties: false
+    required:
+      - destination
+    properties:
+      destination:
+        type: string
+      frame:
+        type: string
+        enum: [map, odom]
+
+- name: noop
+  description: Parameter-free type for smoke testing and examples.
+  require_profile: ""

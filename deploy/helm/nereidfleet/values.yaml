@@ -1,0 +1,74 @@
+# Copyright (C) 2026 NereidAI
+# SPDX-License-Identifier: Apache-2.0
+#
+# Site-specific values (domains, secrets, StorageClass) come from an
+# operator -f file, never committed here. Image coordinates stay public.
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/nereidai/nereidfleet
+  tag: ""
+  pullPolicy: IfNotPresent
+
+frontend:
+  replicaCount: 1
+  image:
+    repository: ghcr.io/nereidai/nereidfleet-web
+    tag: ""
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 80
+
+service:
+  type: ClusterIP
+  port: 8090
+
+ingress:
+  enabled: true
+  className: traefik
+  host: nereidfleet.example.com
+  tls:
+    enabled: true
+    secretName: nereidfleet-tls
+
+# SSO mode 1: NereidSphere-federated one-time tickets. "local" is the
+# development break-glass and should not be used in production.
+sso:
+  mode: "ns"
+  nsBaseUrl: "https://nereidsphere.example.com"
+  clientId: "nereidfleet"
+  callbackPath: "/v1/auth/ns-callback"
+  clientSecret: ""
+  sessionSecret: ""
+
+config:
+  demoData: false
+  adapter: "fake"
+  internalToken: ""
+  auditFile: ""
+  jobTypesFile: ""
+
+# PostgreSQL. Cluster production deployments use CloudNativePG
+# (postgresql.mode=cnpg), which requires the CNPG operator installed
+# cluster-wide. For a pre-existing
+# database use mode=external with externalDSN supplied via an operator -f.
+postgresql:
+  mode: cnpg
+  externalDSN: ""
+  database: nereidfleet
+  username: nereidfleet
+  # Required when postgresql.mode=cnpg: supply via an untracked operator -f file.
+  password: ""
+  cnpg:
+    instances: 3
+    storageClass: ""
+    size: 10Gi
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "128Mi"
+      limits:
+        cpu: "1"
+        memory: "1Gi"

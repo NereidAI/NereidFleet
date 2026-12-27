@@ -1,0 +1,33 @@
+# Copyright (C) 2026 NereidAI
+# SPDX-License-Identifier: Apache-2.0
+#
+# Example operator values for the NereidFleet chart. Copy and fill in real
+# site values in an untracked file; never commit credentials. Used by the
+# chart publication workflow as a lint/values reference only.
+
+ingress:
+  host: nereidfleet.example.com
+  tls:
+    secretName: nereidfleet-tls
+
+sso:
+  mode: "ns"
+  nsBaseUrl: "https://nereidsphere.example.com"
+  clientId: "nereidfleet"
+  clientSecret: "<ns-client-secret>"
+  sessionSecret: "<session-signing-secret>"
+
+config:
+  demoData: false
+  adapter: "fake"
+  internalToken: "<internal-machine-token>"
+
+postgresql:
+  mode: cnpg
+  database: nereidfleet
+  username: nereidfleet
+  password: "<postgres-password>"
+  cnpg:
+    instances: 3
+    storageClass: <storage-class>
+    size: 20Gi

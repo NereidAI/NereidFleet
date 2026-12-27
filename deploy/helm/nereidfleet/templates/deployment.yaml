@@ -1,0 +1,88 @@
+# Copyright (C) 2026 NereidAI
+# SPDX-License-Identifier: Apache-2.0
+{{- if and (eq .Values.sso.mode "ns") (not .Values.sso.nsBaseUrl) }}
+{{- fail "sso.nsBaseUrl is required when sso.mode is \"ns\"" }}
+{{- end }}
+{{- if and (eq .Values.postgresql.mode "external") (not .Values.postgresql.externalDSN) }}
+{{- fail "postgresql.externalDSN is required when postgresql.mode=external" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}
+  labels:
+    {{- include "nereidfleet.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: nereidfleet
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/component: api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: nereidfleet
+        app.kubernetes.io/instance: {{ .Release.Name }}
+        app.kubernetes.io/component: api
+    spec:
+      containers:
+        - name: nereidfleet-api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8090
+          env:
+            {{- include "nereidfleet.dbEnv" . | nindent 12 }}
+            - name: PORT
+              value: "8090"
+            - name: NEREIDFLEET_DEMO_DATA
+              value: {{ .Values.config.demoData | quote }}
+            - name: NEREIDFLEET_ADAPTER
+              value: {{ .Values.config.adapter | quote }}
+            - name: NEREIDFLEET_INTERNAL_TOKEN
+              value: {{ .Values.config.internalToken | quote }}
+            {{- with .Values.config.auditFile }}
+            - name: NEREIDFLEET_AUDIT_FILE
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.config.jobTypesFile }}
+            - name: NEREIDFLEET_JOBTYPES_FILE
+              value: {{ . | quote }}
+            {{- end }}
+            - name: SSO_MODE
+              value: {{ .Values.sso.mode | quote }}
+            - name: NS_BASE_URL
+              value: {{ .Values.sso.nsBaseUrl | quote }}
+            - name: NS_CLIENT_ID
+              value: {{ .Values.sso.clientId | quote }}
+            - name: SSO_CALLBACK_PATH
+              value: {{ .Values.sso.callbackPath | quote }}
+            - name: NS_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-sso
+                  key: ns-client-secret
+                  optional: true
+            - name: NEREIDFLEET_SESSION_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-sso
+                  key: session-secret
+                  optional: true
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"

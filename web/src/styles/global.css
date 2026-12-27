@@ -1,0 +1,21 @@
+/* Copyright (C) 2026 NereidAI; SPDX-License-Identifier: Apache-2.0 */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* AntD wraps Sider content in its own full-height children element. Make that
+   wrapper a flex column so the menu scrolls and the version footer stays at
+   the viewport bottom instead of following the menu's content height. */
+.app-layout-sider > .ant-layout-sider-children {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}

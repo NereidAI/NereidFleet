@@ -1,0 +1,49 @@
+# Copyright (C) 2026 NereidAI
+# SPDX-License-Identifier: Apache-2.0
+#
+# Example NereidFleet API configuration. Load with:
+#   NEREIDFLEET_CONFIG_FILE=configs/nereidfleet.example.yaml
+# Environment variables override file values:
+#   PORT, NEREIDFLEET_DEMO_DATA, NEREIDFLEET_JOBTYPES_FILE,
+#   NEREIDFLEET_AUDIT_FILE, NEREIDFLEET_INTERNAL_TOKEN,
+#   NEREIDFLEET_ADAPTER, NEREIDFLEET_LINK_BASE_URL,
+#   NEREIDFLEET_LINK_CLIENT_ID, NEREIDFLEET_LINK_CLIENT_SECRET,
+#   NEREIDFLEET_LINK_TOKEN_URL.
+# Unknown keys are rejected at startup.
+
+port: "8090"
+# fake keeps the original offline adapter; sim enables the deterministic
+# multi-device scripted fleet (used with demo_data=true for acceptance runs).
+adapter: fake
+demo_data: false
+jobtypes_file: configs/jobtypes.example.yaml
+# audit_file: /var/log/nereidfleet/audit.jsonl
+# Empty database_url keeps the in-memory store; set a Postgres DSN (or
+# NEREIDFLEET_DATABASE_URL) for durable storage. Apply schema first with
+# `nereidfleet-api migrate up`.
+database_url: ""
+# Machine bearer token for /internal/v1/sweep, /internal/v1/reconcile and
+# /internal/v1/events. Leave empty to keep internal routes unregistered. The
+# request uses `Authorization: Bearer <internal-token>`.
+internal_token: ""
+
+# NereidLink northbound service-account credentials for the optional Link
+# adapter. Leave empty when running the offline fake adapter.
+link:
+  base_url: ""
+  client_id: ""
+  client_secret: ""
+  token_url: ""
+
+# Authentication: mode "local" is the development/break-glass administrator;
+# mode "ns" trusts NereidSphere one-time tickets (suite SSO standard mode 1).
+# Environment overrides: SSO_MODE, NS_BASE_URL, NS_CLIENT_ID, NS_CLIENT_SECRET,
+# SSO_CALLBACK_PATH, NEREIDFLEET_SESSION_SECRET.
+sso:
+  mode: local
+  session_secret: ""
+  ns:
+    base_url: ""
+    product_id: nereidfleet
+    client_secret: ""
+    callback_path: /v1/auth/ns-callback

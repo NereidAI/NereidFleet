@@ -1,0 +1,14 @@
+# Copyright (C) 2026 NereidAI
+# SPDX-License-Identifier: Apache-2.0
+
+.git
+.tmp
+dist
+nereidfleet-api
+coverage.out
+coverage.html
+local.mk
+.env
+.env.*
+web/node_modules
+web/dist

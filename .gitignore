@@ -1,0 +1,26 @@
+# Copyright (C) 2026 NereidAI
+# SPDX-License-Identifier: Apache-2.0
+
+.tmp/
+dist/
+
+# Locally built binary
+/nereidfleet-api
+
+# Test artifacts
+coverage.out
+coverage.html
+
+# Web console
+web/node_modules/
+web/dist/
+web/.vite/
+web/*.tsbuildinfo
+
+# Local environment files with credentials; use .env.example as the template
+.env
+.env.*
+!.env.example
+
+# Local build acceleration fragment; use local.mk.example as the template
+/local.mk
