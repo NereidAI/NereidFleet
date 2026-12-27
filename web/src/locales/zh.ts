@@ -27,6 +27,8 @@ export default {
     refresh: "刷新",
     empty: "暂无数据",
     actions: "操作",
+    total: "共 {{total}} 条",
+    all: "全部",
   },
   pages: {
     login: {
@@ -52,6 +54,10 @@ export default {
       capabilities: "能力",
       enabled: "启用",
       empty: "暂无注册设备",
+      searchPlaceholder: "按 ID、名称、区域或能力搜索设备",
+      filterClass: "类别",
+      filterStatus: "状态",
+      filterZone: "区域",
     },
     jobs: {
       createTitle: "创建任务",
@@ -71,6 +77,9 @@ export default {
       createdOk: "任务已创建",
       cancelOk: "已请求取消",
       failed: "请求失败",
+      searchPlaceholder: "按 ID、类型或目标机器人搜索任务",
+      filterState: "状态",
+      filterType: "类型",
     },
     workSets: {
       createTitle: "创建工作集",
@@ -93,6 +102,8 @@ export default {
       createdOk: "工作集已分配",
       failed: "分配失败",
       item: "条目",
+      searchPlaceholder: "按 ID、名称或选中设备搜索工作集",
+      filterState: "状态",
     },
     profile: {
       subject: "主体 (sub)",

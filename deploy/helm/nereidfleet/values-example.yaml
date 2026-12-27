@@ -14,6 +14,7 @@ sso:
   mode: "ns"
   nsBaseUrl: "https://nereidsphere.example.com"
   clientId: "nereidfleet"
+  callbackPath: "/auth/ns-callback"
   clientSecret: "<ns-client-secret>"
   sessionSecret: "<session-signing-secret>"
 

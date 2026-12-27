@@ -6,6 +6,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -19,8 +20,74 @@ func TestLoadDefaults(t *testing.T) {
 		t.Fatalf("unexpected defaults: %+v", cfg)
 	}
 	if cfg.SSO.Mode != "local" || cfg.SSO.NS.ProductID != "nereidfleet" ||
-		cfg.SSO.NS.CallbackPath != "/v1/auth/ns-callback" {
+		cfg.SSO.NS.CallbackPath != "/auth/ns-callback" {
 		t.Fatalf("unexpected sso defaults: %+v", cfg.SSO)
+	}
+}
+
+func TestLoadSSOModeNSFailsClosed(t *testing.T) {
+	base := []string{
+		"SSO_MODE=ns",
+		"NS_BASE_URL=https://sphere.example.org",
+		"NS_CLIENT_ID=nereidfleet",
+		"NS_CLIENT_SECRET=secret",
+		"NEREIDFLEET_SESSION_SECRET=session-secret",
+	}
+	setEnv := func(t *testing.T, values []string) {
+		for _, item := range values {
+			key, val, _ := strings.Cut(item, "=")
+			t.Setenv(key, val)
+		}
+	}
+	t.Run("valid", func(t *testing.T) {
+		withCleanEnv(t)
+		setEnv(t, base)
+		if _, err := Load(); err != nil {
+			t.Fatalf("valid ns config rejected: %v", err)
+		}
+	})
+	for name, missing := range map[string]string{
+		"missing base url":      "NS_BASE_URL=",
+		"missing client secret": "NS_CLIENT_SECRET=",
+		"missing session":       "NEREIDFLEET_SESSION_SECRET=",
+		"invalid callback":      "SSO_CALLBACK_PATH=//evil.example/cb",
+		"absolute callback":     "SSO_CALLBACK_PATH=https://evil.example/cb",
+	} {
+		t.Run(name, func(t *testing.T) {
+			withCleanEnv(t)
+			vals := append([]string(nil), base...)
+			key, _, _ := strings.Cut(missing, "=")
+			replaced := false
+			for i, item := range vals {
+				if strings.HasPrefix(item, key+"=") {
+					vals[i] = missing
+					replaced = true
+				}
+			}
+			if !replaced {
+				vals = append(vals, missing)
+			}
+			setEnv(t, vals)
+			if _, err := Load(); err == nil {
+				t.Fatalf("expected ns config to fail for %s", name)
+			}
+		})
+	}
+}
+
+func TestLoadCallbackOverride(t *testing.T) {
+	withCleanEnv(t)
+	withCallback := []string{"SSO_MODE=ns", "NS_BASE_URL=https://sphere.example.org", "NS_CLIENT_SECRET=secret", "NEREIDFLEET_SESSION_SECRET=session-secret", "SSO_CALLBACK_PATH=/custom/callback"}
+	for _, item := range withCallback {
+		key, val, _ := strings.Cut(item, "=")
+		t.Setenv(key, val)
+	}
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.SSO.NS.CallbackPath != "/custom/callback" {
+		t.Fatalf("callback = %q", cfg.SSO.NS.CallbackPath)
 	}
 }
 
@@ -30,7 +97,7 @@ func TestLoadSSOEnvOverrides(t *testing.T) {
 	t.Setenv("NS_BASE_URL", "https://sphere.example.org")
 	t.Setenv("NS_CLIENT_ID", "nereidfleet")
 	t.Setenv("NS_CLIENT_SECRET", "s3cret")
-	t.Setenv("SSO_CALLBACK_PATH", "/v1/auth/ns-callback")
+	t.Setenv("SSO_CALLBACK_PATH", "/auth/ns-callback")
 	t.Setenv("NEREIDFLEET_SESSION_SECRET", "session-secret")
 
 	cfg, err := Load()

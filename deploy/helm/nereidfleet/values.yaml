@@ -39,7 +39,8 @@ sso:
   mode: "ns"
   nsBaseUrl: "https://nereidsphere.example.com"
   clientId: "nereidfleet"
-  callbackPath: "/v1/auth/ns-callback"
+  callbackPath: "/auth/ns-callback"
+  # Required when sso.mode=ns: supply both via an untracked operator -f file.
   clientSecret: ""
   sessionSecret: ""
 

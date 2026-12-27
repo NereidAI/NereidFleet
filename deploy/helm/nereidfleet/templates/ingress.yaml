@@ -35,6 +35,22 @@ spec:
                 name: {{ .Release.Name }}-api
                 port:
                   number: {{ .Values.service.port }}
+          - path: /api/docs
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}-api
+                port:
+                  number: {{ .Values.service.port }}
+          {{- if .Values.sso.callbackPath }}
+          - path: {{ .Values.sso.callbackPath | quote }}
+            pathType: Exact
+            backend:
+              service:
+                name: {{ .Release.Name }}-api
+                port:
+                  number: {{ .Values.service.port }}
+          {{- end }}
           - path: /
             pathType: Prefix
             backend:

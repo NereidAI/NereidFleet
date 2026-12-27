@@ -47,12 +47,30 @@ supported keys with placeholders only.
 
 ### Authentication
 
+Interactive API docs are served offline by the backend at `/api/docs` (with
+`/api/docs/openapi.json`); the chart Ingress and dev compose proxy `/api/docs`
+to the API service.
+
 Production uses NereidSphere ticket SSO (`sso.mode=ns`): browser ->
-`/v1/auth/login` -> NS `/auth/enter/nereidfleet` -> `/v1/auth/ns-callback`
--> server-to-server `/api/v1/auth/ticket/verify` -> signed HttpOnly
-session cookie. `sso.mode=local` is the development break-glass account
-only and must not be used in production. Supply `sso.clientSecret` and
-`sso.sessionSecret` through the operator values file.
+`/v1/auth/login` -> NS `/auth/enter/nereidfleet` -> the configured callback
+path (default `/auth/ns-callback`, override with `sso.callbackPath`) ->
+server-to-server `/api/v1/auth/ticket/verify` -> signed HttpOnly session
+cookie. The Ingress must route the callback path to the API service; the
+default chart does this (Exact path) while `/auth/login` stays on the web
+console. `/healthz`, `/v1/openapi.json`, `/api/docs*`, `/v1/auth/*`, the
+configured callback path, and `/internal/*` remain public in `ns` mode.
+`sso.mode=local` is the development break-glass account only and must not be
+used in production. When `sso.mode=ns`, Helm rendering requires
+`sso.nsBaseUrl`, `sso.clientSecret`, and `sso.sessionSecret`; when
+`postgresql.mode=cnpg`, it requires `postgresql.password`. The default
+`values.yaml` leaves secrets empty so rendering fails closed; supply all of
+them through the untracked operator values file (see `values-example.yaml`).
+
+Dev compose proxies the `/v1/` and `/auth/` prefixes to the API (with
+`/auth/login` kept on the SPA). Default `/auth/ns-callback` and `/v1/...`
+callback paths work without changes; a custom callback path outside those
+prefixes requires updating `deploy/compose/nginx.dev.conf` (and the Vite dev
+proxy). The Helm Ingress routes the configured callback path explicitly.
 
 ## Images
 

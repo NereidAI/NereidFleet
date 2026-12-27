@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -77,14 +78,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // authorized enforces the product session in SSO mode ns. In local mode the
 // break-glass administrator is implicit, so existing development flows and
-// tests stay unchanged. Health, OpenAPI, auth routes and machine-token
-// internal routes carry their own access rules.
+// tests stay unchanged. Health, OpenAPI, auth routes, the configured NS
+// callback path and machine-token internal routes carry their own access
+// rules.
 func (s *Server) authorized(r *http.Request) bool {
 	if s.authCfg.Mode != auth.ModeNS {
 		return true
 	}
 	path := r.URL.Path
 	if path == "/healthz" || path == "/v1/openapi.json" ||
+		path == s.authCfg.CallbackPath ||
+		path == "/api/docs" || path == "/api/docs/" || strings.HasPrefix(path, "/api/docs/") ||
 		strings.HasPrefix(path, "/v1/auth/") || strings.HasPrefix(path, "/internal/") {
 		return true
 	}
@@ -109,13 +113,82 @@ type endpoint struct {
 	responseRef          string // component schema name for the success body, "" = untyped
 	responseArray        bool
 	errorStatuses        []int
+	roles                []string // required suite roles; empty means any authenticated identity
 	handler              http.HandlerFunc
 }
 
 func (s *Server) routes() {
 	for _, ep := range s.endpoints() {
-		s.mux.HandleFunc(ep.method+" "+ep.pattern, ep.handler)
+		handler := ep.handler
+		isPublic := ep.pattern == "/v1/openapi.json" || ep.pattern == s.authCfg.CallbackPath
+		if strings.HasPrefix(ep.pattern, "/v1/") &&
+			!strings.HasPrefix(ep.pattern, "/v1/auth/") && !isPublic {
+			handler = s.guard(ep, ep.handler)
+		}
+		s.mux.HandleFunc(ep.method+" "+ep.pattern, handler)
 	}
+	s.registerDocsRoutes()
+}
+
+// guard enforces the authenticated identity, role requirement, and same-origin
+// check for browser cookie mutations in ns mode. Local mode is the implicit
+// break-glass administrator, so existing development flows stay unchanged.
+func (s *Server) guard(ep endpoint, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		identity, ok := s.currentIdentity(r)
+		if !ok {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+			return
+		}
+		if len(ep.roles) > 0 && !hasAnyRole(identity.Roles, ep.roles...) {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden"})
+			return
+		}
+		if s.authCfg.Mode == auth.ModeNS && isMutatingMethod(r.Method) && !s.sameOriginRequest(r) {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "cross-origin request rejected"})
+			return
+		}
+		next(w, r)
+	}
+}
+
+func hasAnyRole(roles []string, required ...string) bool {
+	for _, want := range required {
+		for _, got := range roles {
+			if strings.EqualFold(strings.TrimSpace(got), want) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func isMutatingMethod(method string) bool {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return false
+	default:
+		return true
+	}
+}
+
+// sameOriginRequest rejects mutating browser requests whose Origin header is
+// present and disagrees with the request host. Non-browser clients without an
+// Origin header remain allowed; SameSite=Lax still protects the cookie.
+func (s *Server) sameOriginRequest(r *http.Request) bool {
+	origin := strings.TrimSpace(r.Header.Get("Origin"))
+	if origin == "" {
+		return true
+	}
+	parsed, err := url.Parse(origin)
+	if err != nil || parsed.Host == "" {
+		return false
+	}
+	host := r.Host
+	if forwarded := r.Header.Get("X-Forwarded-Host"); forwarded != "" {
+		host = strings.TrimSpace(strings.Split(forwarded, ",")[0])
+	}
+	return strings.EqualFold(parsed.Host, host)
 }
 
 func (s *Server) endpoints() []endpoint {
@@ -167,6 +240,7 @@ func (s *Server) endpoints() []endpoint {
 				http.StatusBadRequest, http.StatusForbidden,
 				http.StatusNotFound, http.StatusConflict, http.StatusBadGateway,
 			},
+			roles:   []string{"operator", "admin"},
 			handler: s.createJob,
 		},
 		{
@@ -181,8 +255,9 @@ func (s *Server) endpoints() []endpoint {
 			summary: "Cancel a job", tag: "Jobs",
 			status: http.StatusOK, responseRef: "Job",
 			errorStatuses: []int{
-				http.StatusNotFound, http.StatusConflict, http.StatusBadGateway,
+				http.StatusNotFound, http.StatusForbidden, http.StatusConflict, http.StatusBadGateway,
 			},
+			roles:   []string{"operator", "admin"},
 			handler: s.cancelJob,
 		},
 		{
@@ -195,7 +270,8 @@ func (s *Server) endpoints() []endpoint {
 			method: http.MethodPost, pattern: "/v1/devices", operationID: "createDevice",
 			summary: "Register a device", tag: "Devices",
 			requestRef: "CreateDeviceRequest", status: http.StatusCreated, responseRef: "Device",
-			errorStatuses: []int{http.StatusBadRequest, http.StatusConflict},
+			errorStatuses: []int{http.StatusBadRequest, http.StatusForbidden, http.StatusConflict},
+			roles:         []string{"admin"},
 			handler:       s.createDevice,
 		},
 		{
@@ -217,7 +293,8 @@ func (s *Server) endpoints() []endpoint {
 			summary: "Create a generic work request; idempotent replay returns 200", tag: "Work",
 			requestRef: "CreateWorkRequestRequest",
 			status:     http.StatusCreated, extraSuccessStatuses: []int{http.StatusOK}, responseRef: "WorkRequest",
-			errorStatuses: []int{http.StatusBadRequest, http.StatusConflict},
+			errorStatuses: []int{http.StatusBadRequest, http.StatusForbidden, http.StatusConflict},
+			roles:         []string{"operator", "admin"},
 			handler:       s.createWorkRequest,
 		},
 		{
@@ -231,7 +308,8 @@ func (s *Server) endpoints() []endpoint {
 			method: http.MethodPost, pattern: "/v1/allocation/plan", operationID: "planAllocation",
 			summary: "Run deterministic allocation and persist the assignment", tag: "Allocation",
 			requestRef: "AllocationRequest", status: http.StatusOK, responseRef: "Assignment",
-			errorStatuses: []int{http.StatusBadRequest, http.StatusConflict},
+			errorStatuses: []int{http.StatusBadRequest, http.StatusForbidden, http.StatusConflict},
+			roles:         []string{"operator", "admin"},
 			handler:       s.planAllocation,
 		},
 		{
@@ -240,9 +318,10 @@ func (s *Server) endpoints() []endpoint {
 			requestRef: "CreateWorkSetRequest",
 			status:     http.StatusCreated, extraSuccessStatuses: []int{http.StatusOK}, responseRef: "WorkSet",
 			errorStatuses: []int{
-				http.StatusBadRequest, http.StatusNotFound,
+				http.StatusBadRequest, http.StatusForbidden, http.StatusNotFound,
 				http.StatusConflict, http.StatusBadGateway,
 			},
+			roles:   []string{"operator", "admin"},
 			handler: s.createWorkSet,
 		},
 		{
@@ -278,7 +357,7 @@ func (s *Server) endpoints() []endpoint {
 			handler: s.authLogin,
 		},
 		{
-			method: http.MethodGet, pattern: "/v1/auth/ns-callback", operationID: "authNSCallback",
+			method: http.MethodGet, pattern: s.authCfg.CallbackPath, operationID: "authNSCallback",
 			summary: "NereidSphere ticket callback; sets the signed session cookie", tag: "Auth",
 			status:        http.StatusFound,
 			errorStatuses: []int{http.StatusBadRequest},

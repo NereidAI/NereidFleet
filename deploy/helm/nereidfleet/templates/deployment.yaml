@@ -1,7 +1,21 @@
 # Copyright (C) 2026 NereidAI
 # SPDX-License-Identifier: Apache-2.0
-{{- if and (eq .Values.sso.mode "ns") (not .Values.sso.nsBaseUrl) }}
+{{- if eq .Values.sso.mode "ns" }}
+{{- if not .Values.sso.nsBaseUrl }}
 {{- fail "sso.nsBaseUrl is required when sso.mode is \"ns\"" }}
+{{- end }}
+{{- if not .Values.sso.clientSecret }}
+{{- fail "sso.clientSecret is required when sso.mode is \"ns\"" }}
+{{- end }}
+{{- if not .Values.sso.sessionSecret }}
+{{- fail "sso.sessionSecret is required when sso.mode is \"ns\"" }}
+{{- end }}
+{{- end }}
+{{- if not .Values.sso.callbackPath }}
+{{- fail "sso.callbackPath is required" }}
+{{- end }}
+{{- if or (not (hasPrefix "/" .Values.sso.callbackPath)) (hasPrefix "//" .Values.sso.callbackPath) (contains "\\" .Values.sso.callbackPath) }}
+{{- fail "sso.callbackPath must be a single-slash rooted relative path" }}
 {{- end }}
 {{- if and (eq .Values.postgresql.mode "external") (not .Values.postgresql.externalDSN) }}
 {{- fail "postgresql.externalDSN is required when postgresql.mode=external" }}
@@ -59,18 +73,18 @@ spec:
               value: {{ .Values.sso.clientId | quote }}
             - name: SSO_CALLBACK_PATH
               value: {{ .Values.sso.callbackPath | quote }}
+            {{- if eq .Values.sso.mode "ns" }}
             - name: NS_CLIENT_SECRET
               valueFrom:
                 secretKeyRef:
                   name: {{ .Release.Name }}-sso
                   key: ns-client-secret
-                  optional: true
             - name: NEREIDFLEET_SESSION_SECRET
               valueFrom:
                 secretKeyRef:
                   name: {{ .Release.Name }}-sso
                   key: session-secret
-                  optional: true
+            {{- end }}
           livenessProbe:
             httpGet:
               path: /healthz

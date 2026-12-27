@@ -23,6 +23,24 @@ import type {
 
 export const api = axios.create({ baseURL: "/", timeout: 30_000 });
 
+// Send the browser to the login page when a session expires or is revoked.
+// The login page itself is excluded so an unauthenticated /auth/me probe does
+// not cause a redirect loop.
+api.interceptors.response.use(
+  (response) => response,
+  (error: unknown) => {
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 401 &&
+      typeof window !== "undefined" &&
+      window.location.pathname !== "/auth/login"
+    ) {
+      window.location.assign("/auth/login");
+    }
+    return Promise.reject(error);
+  },
+);
+
 export interface ApiError {
   status: number;
   message: string;

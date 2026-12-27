@@ -28,6 +28,7 @@ RELEASE ?= nereidfleet
 NAMESPACE ?= nereidfleet
 CHART_DIR ?= deploy/helm/nereidfleet
 VALUES ?=
+TEST_VALUES ?= $(CHART_DIR)/values-example.yaml
 COMPOSE_FILE ?= deploy/compose/docker-compose.dev.yml
 HELM_ARGS ?=
 NPM_REGISTRY ?=
@@ -74,8 +75,8 @@ verify: ## Pre-commit gate: gofmt, vet, tests, and chart validation
 	go vet ./...
 	go test ./...
 	@if command -v helm >/dev/null 2>&1; then \
-		helm lint $(CHART_DIR) && \
-		helm template $(RELEASE) $(CHART_DIR) $(if $(VALUES),-f $(VALUES)) >/dev/null && \
+		helm lint $(CHART_DIR) -f $(or $(VALUES),$(TEST_VALUES)) && \
+		helm template $(RELEASE) $(CHART_DIR) -f $(or $(VALUES),$(TEST_VALUES)) >/dev/null && \
 		echo "helm lint/template OK"; \
 	else \
 		echo "helm not installed; skipping chart checks"; \
@@ -102,11 +103,11 @@ image-frontend: ## Build and tag the web console image locally (no push)
 		-t $(REGISTRY)/$(FRONTEND_IMAGE_NAME):$(VERSION)-$(BUILD_TS) \
 		-t $(REGISTRY)/$(FRONTEND_IMAGE_NAME):$(VERSION)-$(GIT_SHA) .
 
-helm-lint: ## Lint the Helm chart
-	helm lint $(CHART_DIR)
+helm-lint: ## Lint the Helm chart (uses operator VALUES or values-example.yaml)
+	helm lint $(CHART_DIR) -f $(or $(VALUES),$(TEST_VALUES))
 
-helm-template: ## Render the Helm chart templates
-	helm template $(RELEASE) $(CHART_DIR) $(if $(VALUES),-f $(VALUES)) $(HELM_ARGS) >/dev/null
+helm-template: ## Render the Helm chart templates (uses operator VALUES or values-example.yaml)
+	helm template $(RELEASE) $(CHART_DIR) -f $(or $(VALUES),$(TEST_VALUES)) $(HELM_ARGS) >/dev/null
 
 helm-package: ## Package the chart into dist/charts for offline redistribution
 	mkdir -p dist/charts

@@ -32,13 +32,20 @@ export default defineConfig({
     host: "0.0.0.0",
     port: 5173,
     proxy: {
+      // Preserve Host so backend Origin checks see the browser's same origin.
       "/v1": {
         target: "http://127.0.0.1:8090",
-        changeOrigin: true,
       },
       "/healthz": {
         target: "http://127.0.0.1:8090",
-        changeOrigin: true,
+      },
+      // NS ticket callback returns to the backend; the SPA login page at
+      // /auth/login stays on the frontend route.
+      "^/auth/(?!login(?:$|[/?#]))": {
+        target: "http://127.0.0.1:8090",
+      },
+      "/api/docs": {
+        target: "http://127.0.0.1:8090",
       },
     },
   },

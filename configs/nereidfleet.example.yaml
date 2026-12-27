@@ -27,8 +27,8 @@ database_url: ""
 # request uses `Authorization: Bearer <internal-token>`.
 internal_token: ""
 
-# NereidLink northbound service-account credentials for the optional Link
-# adapter. Leave empty when running the offline fake adapter.
+# Optional NereidLink northbound service-account credentials.
+# Leave empty when running the offline fake adapter.
 link:
   base_url: ""
   client_id: ""
@@ -36,9 +36,13 @@ link:
   token_url: ""
 
 # Authentication: mode "local" is the development/break-glass administrator;
-# mode "ns" trusts NereidSphere one-time tickets (suite SSO standard mode 1).
+# mode "ns" trusts NereidSphere one-time tickets.
 # Environment overrides: SSO_MODE, NS_BASE_URL, NS_CLIENT_ID, NS_CLIENT_SECRET,
 # SSO_CALLBACK_PATH, NEREIDFLEET_SESSION_SECRET.
+# In mode "ns", base_url, client_secret and session_secret are required;
+# callback_path must be a single-slash relative path (default below).
+# Public in ns mode: /healthz, /v1/openapi.json, /api/docs*, /v1/auth/*
+# and callback_path.
 sso:
   mode: local
   session_secret: ""
@@ -46,4 +50,4 @@ sso:
     base_url: ""
     product_id: nereidfleet
     client_secret: ""
-    callback_path: /v1/auth/ns-callback
+    callback_path: /auth/ns-callback
